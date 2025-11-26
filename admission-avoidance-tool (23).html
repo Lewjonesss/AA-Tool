@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admission Avoidance Analysis Tool v2.3</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#f5f7fa;color:#1a202c;line-height:1.5;font-size:14px}.container{max-width:1600px;margin:0 auto;padding:20px}h1{font-size:1.5rem;font-weight:600;margin-bottom:4px;color:#1a365d}h2{font-size:1.1rem;font-weight:600;margin-bottom:12px;color:#2d3748}h3{font-size:.95rem;font-weight:600;margin-bottom:8px;color:#4a5568}.subtitle{color:#718096;margin-bottom:20px;font-size:.875rem}.section{background:#fff;border-radius:10px;padding:20px;margin-bottom:20px;box-shadow:0 1px 3px rgba(0,0,0,.08)}.upload-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-bottom:16px}.upload-box{border:2px dashed #cbd5e0;border-radius:8px;padding:16px;transition:all .2s}.upload-box:hover{border-color:#4299e1;background:#ebf8ff}.upload-box.loaded{border-color:#48bb78;background:#f0fff4}.upload-box.loading{border-color:#ecc94b;background:#fffaf0}.upload-box input{display:none}.upload-box label{cursor:pointer;display:block}.upload-header{display:flex;align-items:center;gap:10px;margin-bottom:6px}.upload-icon{font-size:1.25rem}.upload-title{font-weight:600;color:#2d3748;font-size:.9rem}.upload-status{font-size:.8rem;color:#718096;margin-bottom:6px}.upload-status.success{color:#38a169}.progress-container{background:#e2e8f0;border-radius:4px;height:6px;overflow:hidden;margin-bottom:4px}.progress-bar{height:100%;background:#4299e1;transition:width .1s;width:0}.progress-bar.complete{background:#48bb78}.progress-text{font-size:.7rem;color:#718096;display:flex;justify-content:space-between}.date-filter-inline{display:flex;gap:12px;align-items:center;padding:12px;background:#f7fafc;border-radius:6px;flex-wrap:wrap}.date-filter-inline label{font-size:.8rem;color:#4a5568}.date-filter-inline input{padding:6px 10px;border:1px solid #e2e8f0;border-radius:4px;font-size:.8rem}.btn{padding:8px 16px;border:none;border-radius:6px;font-weight:500;cursor:pointer;transition:all .2s;font-size:.85rem}.btn-primary{background:#4299e1;color:#fff}.btn-primary:hover{background:#3182ce}.btn-primary:disabled{background:#a0aec0;cursor:not-allowed}.dashboard{display:none}.dashboard.visible{display:block}.metrics-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:20px}.metric-card{background:#fff;border-radius:10px;padding:16px;box-shadow:0 1px 3px rgba(0,0,0,.08);border-left:4px solid #4299e1}.metric-card.highlight{border-left-color:#48bb78}.metric-card.warning{border-left-color:#ecc94b}.metric-card.danger{border-left-color:#fc8181}.metric-value{font-size:1.5rem;font-weight:700;color:#1a365d}.metric-label{font-size:.75rem;color:#718096}.metric-detail{font-size:.7rem;color:#a0aec0;margin-top:2px}.charts-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(400px,1fr));gap:20px;margin-bottom:20px}.chart-card{background:#fff;border-radius:10px;padding:20px;box-shadow:0 1px 3px rgba(0,0,0,.08)}.chart-container{position:relative;height:260px}.table-section{background:#fff;border-radius:10px;padding:20px;margin-bottom:20px;box-shadow:0 1px 3px rgba(0,0,0,.08);overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:.8rem}th,td{padding:8px 10px;text-align:left;border-bottom:1px solid #e2e8f0}th{background:#f7fafc;font-weight:600;color:#4a5568;position:sticky;top:0}tr:hover{background:#f7fafc}.highlight-row{background:#fef3c7}.tabs{display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap}.tab{padding:6px 14px;border:1px solid #e2e8f0;border-radius:6px;background:#fff;cursor:pointer;font-size:.8rem}.tab.active{background:#4299e1;color:#fff;border-color:#4299e1}.insight-box{background:#ebf8ff;border-left:4px solid #4299e1;padding:14px;border-radius:0 6px 6px 0;margin-bottom:14px;font-size:.85rem}.insight-box.warning{background:#fef3c7;border-color:#ecc94b}.insight-box.success{background:#f0fff4;border-color:#48bb78}.insight-box.danger{background:#fff5f5;border-color:#fc8181}.diagnostic-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:16px}.diagnostic-card{background:#f7fafc;border-radius:6px;padding:12px;font-size:.8rem}.diagnostic-card .label{color:#718096;margin-bottom:4px}.diagnostic-card .value{font-size:1.1rem;font-weight:600;color:#2d3748}.flow-diagram{display:flex;flex-direction:column;gap:8px;margin:16px 0}.flow-row{display:flex;align-items:center;gap:8px;padding:8px 12px;background:#f7fafc;border-radius:6px;font-size:.8rem}.flow-row.admission{background:#f0fff4;border-left:3px solid #48bb78}.flow-row.discharge{background:#fff5f5;border-left:3px solid #fc8181}.flow-row.complex{background:#fef3c7;border-left:3px solid #ecc94b}.flow-label{flex:1;font-weight:500}.flow-count{font-weight:700;min-width:60px;text-align:right}.flow-pct{color:#718096;min-width:50px;text-align:right}.site-selector{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}.site-btn{padding:6px 12px;border:1px solid #e2e8f0;border-radius:6px;background:#fff;cursor:pointer;font-size:.8rem}.site-btn.active{background:#4299e1;color:#fff;border-color:#4299e1}.memory-indicator{position:fixed;bottom:16px;right:16px;background:#fff;padding:10px 14px;border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.15);font-size:.7rem;color:#718096}
+</style>
+</head>
+<body>
+<div class="container">
+<h1>Admission Avoidance Analysis Tool v2.3</h1>
+<p class="subtitle">UHSussex ED Diagnostic — Patient Flow Analysis</p>
+
+<div class="section">
+<h2>1. Configure & Upload Data</h2>
+<div class="date-filter-inline" style="margin-bottom:16px">
+<label>Date range:</label>
+<input type="date" id="parse-date-start">
+<label>to</label>
+<input type="date" id="parse-date-end">
+<span style="font-size:.7rem;color:#a0aec0">(Set BEFORE uploading)</span>
+</div>
+<div class="upload-grid">
+<div class="upload-box" id="ae-upload">
+<input type="file" id="ae-file" accept=".csv">
+<label for="ae-file">
+<div class="upload-header"><span class="upload-icon">🏥</span><span class="upload-title">A&E Attendances</span></div>
+<div class="upload-status" id="ae-status">Upload (~1M rows)</div>
+<div class="progress-container"><div class="progress-bar" id="ae-progress"></div></div>
+<div class="progress-text"><span id="ae-rows">0 rows</span><span id="ae-eta"></span></div>
+</label>
+</div>
+<div class="upload-box" id="spells-upload">
+<input type="file" id="spells-file" accept=".csv">
+<label for="spells-file">
+<div class="upload-header"><span class="upload-icon">📋</span><span class="upload-title">IP Spells</span></div>
+<div class="upload-status" id="spells-status">Upload (~300k rows)</div>
+<div class="progress-container"><div class="progress-bar" id="spells-progress"></div></div>
+<div class="progress-text"><span id="spells-rows">0 rows</span><span id="spells-eta"></span></div>
+</label>
+</div>
+<div class="upload-box" id="wards-upload">
+<input type="file" id="wards-file" accept=".csv">
+<label for="wards-file">
+<div class="upload-header"><span class="upload-icon">🛏️</span><span class="upload-title">Ward Stays</span></div>
+<div class="upload-status" id="wards-status">Upload (~500k rows)</div>
+<div class="progress-container"><div class="progress-bar" id="wards-progress"></div></div>
+<div class="progress-text"><span id="wards-rows">0 rows</span><span id="wards-eta"></span></div>
+</label>
+</div>
+<div class="upload-box" id="episodes-upload">
+<input type="file" id="episodes-file" accept=".csv">
+<label for="episodes-file">
+<div class="upload-header"><span class="upload-icon">👨‍⚕️</span><span class="upload-title">Episodes</span></div>
+<div class="upload-status" id="episodes-status">Upload (~500k rows)</div>
+<div class="progress-container"><div class="progress-bar" id="episodes-progress"></div></div>
+<div class="progress-text"><span id="episodes-rows">0 rows</span><span id="episodes-eta"></span></div>
+</label>
+</div>
+</div>
+<button class="btn btn-primary" id="run-analysis" disabled>Run Flow Analysis</button>
+</div>
+
+<div class="dashboard" id="dashboard">
+<div class="tabs">
+<div class="tab active" data-tab="summary">Summary</div>
+<div class="tab" data-tab="flows">Patient Flows</div>
+<div class="tab" data-tab="sites">Site Breakdown</div>
+<div class="tab" data-tab="specialty">Specialty</div>
+<div class="tab" data-tab="validation">Validation</div>
+<div class="tab" data-tab="diagnostics">Data Quality</div>
+<div class="tab" data-tab="factors">Admission Factors</div>
+</div>
+
+<div id="tab-summary" class="tab-content">
+<div class="metrics-grid" id="summary-metrics"></div>
+<div class="charts-grid">
+<div class="chart-card"><h3>Flow Outcomes</h3><div class="chart-container"><canvas id="chart-outcomes"></canvas></div></div>
+<div class="chart-card"><h3>Admissions by Site</h3><div class="chart-container"><canvas id="chart-admissions-site"></canvas></div></div>
+</div>
+<div class="table-section" id="summary-table"></div>
+</div>
+
+<div id="tab-flows" class="tab-content" style="display:none">
+<div class="insight-box">Patient flows traced through Ward Stays. "Admission" = reached ward bed. "Discharge" = left from ED/STS/CDU.</div>
+<div id="flows-container"></div>
+</div>
+
+<div id="tab-sites" class="tab-content" style="display:none">
+<div class="site-selector" id="site-selector"></div>
+<div class="metrics-grid" id="site-metrics"></div>
+<div class="charts-grid">
+<div class="chart-card"><h3>Flows for Selected Site</h3><div class="chart-container"><canvas id="chart-site-flows"></canvas></div></div>
+<div class="chart-card"><h3>Admission Rate Comparison</h3><div class="chart-container"><canvas id="chart-site-comparison"></canvas></div></div>
+</div>
+<div class="table-section" id="site-table"></div>
+</div>
+
+<div id="tab-specialty" class="tab-content" style="display:none">
+<div class="insight-box">Flow breakdown by admission specialty (first episode). Shows SDEC utilisation by specialty.</div>
+<div class="charts-grid">
+<div class="chart-card"><h3>Admission Rate by Specialty</h3><div class="chart-container"><canvas id="chart-spec-rate"></canvas></div></div>
+<div class="chart-card"><h3>Flow Distribution</h3><div class="chart-container"><canvas id="chart-spec-flows"></canvas></div></div>
+</div>
+<div class="table-section" id="specialty-table"></div>
+</div>
+
+<div id="tab-validation" class="tab-content" style="display:none">
+<div class="insight-box warning">Comparing flow-based methodology against original A-B-C-D-E-F calculation.</div>
+<div class="metrics-grid" id="validation-metrics"></div>
+<div class="table-section" id="validation-table"></div>
+</div>
+
+<div id="tab-diagnostics" class="tab-content" style="display:none">
+<div class="insight-box">Data quality flags and edge cases.</div>
+<div class="diagnostic-grid" id="diagnostic-cards"></div>
+<div class="table-section" id="diagnostic-table"></div>
+</div>
+
+<div id="tab-factors" class="tab-content" style="display:none">
+<div class="insight-box">Analysis of factors affecting admission rates. Toggle case-mix adjustment to control for presenting complaint, triage category, and age band.</div>
+<div style="display:flex;gap:12px;align-items:center;margin-bottom:16px;flex-wrap:wrap">
+<label style="font-size:.8rem;color:#4a5568">Site:</label>
+<select id="factors-site-filter" style="padding:6px 10px;border:1px solid #e2e8f0;border-radius:4px;font-size:.8rem"><option value="all">All Sites</option></select>
+<label style="font-size:.8rem;color:#4a5568;margin-left:12px">Case-mix adjustment:</label>
+<button class="btn" id="casemix-toggle" style="padding:4px 12px;font-size:.8rem">Raw Rates</button>
+<button class="btn btn-primary" id="run-factors" style="margin-left:auto">Analyse Factors</button>
+</div>
+<div class="table-section" id="factors-summary"></div>
+<div class="charts-grid">
+<div class="chart-card"><h3>4-Hour Target Proximity</h3><div class="chart-container"><canvas id="chart-4hr"></canvas></div></div>
+<div class="chart-card"><h3>Time of Day (Shift)</h3><div class="chart-container"><canvas id="chart-shift"></canvas></div></div>
+<div class="chart-card"><h3>Day of Week</h3><div class="chart-container"><canvas id="chart-dow"></canvas></div></div>
+<div class="chart-card"><h3>Department Occupancy</h3><div class="chart-container"><canvas id="chart-occupancy"></canvas></div></div>
+<div class="chart-card"><h3>Cross-Site Variation</h3><div class="chart-container"><canvas id="chart-site-variation"></canvas></div></div>
+</div>
+<div class="table-section" id="factors-detail"></div>
+</div>
+</div>
+</div>
+
+<div class="memory-indicator" id="memory-indicator" style="display:none">Rows: <span id="total-rows">0</span></div>
+
+<script>
+// CONFIG
+const STS_LIST=new Set(["PRH Same Day Emergency Care Unit","RSCH Acute Admissions Unit (AAU Ward) - Level 5","RSCH C8 Frailty SDEC","RSCH C9 Respiratory Same Day Care Martindale Bld.","RSCH Emergency Ambulatory Care Unit","RSCH L6A (Temp) - Level 6 Millenium Wing","SRH Acute Assessment Unit 1","SRH Acute Assessment Unit 2","SRH Acute Assessment Unit 3","SRH Acute Assessment Unit CAA","SRH Acute Cardiac Unit","SRH Acute Medical Unit 1","SRH SDEC","SRH Frailty SDEC","WOR EF Arrival","WOR EF Zone A (ACA)","WOR EF Zone B","WOR EF Zone C","WOR EF Zone D","RSCH Haematology Day Case Unit - Courtyard L6","x_RSCH Cardiac Day Case Unit - L6 Millennium Wing","WOR Gynae Day Unit","X_RSCH A&E Majors (AAU 2B) - Level 5","SRH Emergency Floor ACCA2","PRH Medical Day Case Unit (Ground Floor G306)","WOR MFU Day Cases","SRH Day Surgery Unit","RSCH Acute Oncology Assessment Unit - Level 9 SKU","WOR Antenatal Day Admission Unit","RSCH Cardiac Day Case Unit L8W Millennium Wing","RSCH Vascular Assessment Unit - L8 Thomas Kemp","SRH MFU Day Cases","RSCH Surgical Assessment (SAU) L6 Millennium Wing"]);
+const CDU_LIST=new Set(["PRH A&E Clinical Decision Unit (Ground Floor)","RSCH A&E Clinical Decision Unit- L5 Thomas Kemp","SRH Clinical Decision Unit","WOR Clinical Decision Unit"]);
+const DAY_CASE_WARDS=new Set(["RSCH Haematology Day Case Unit - Courtyard L6","x_RSCH Cardiac Day Case Unit - L6 Millennium Wing","WOR Gynae Day Unit","PRH Medical Day Case Unit (Ground Floor G306)","WOR MFU Day Cases","SRH Day Surgery Unit","RSCH Acute Oncology Assessment Unit - Level 9 SKU","WOR Antenatal Day Admission Unit","RSCH Cardiac Day Case Unit L8W Millennium Wing","SRH MFU Day Cases"]);
+const DIVISION_LIST=new Set(["Surgery RSCH & PRH","Specialist","Medicine RSCH & PRH","Medicine WTH & SRH","Surgery WTH & SRH"]);
+const COLS={ae:['AttendanceID','IP_SPELL_ID','ArrivalDttm','LeftDeptDttm','Site','AdmittedFlag','Acuity','PatientAgeAtArrivalGroup','4hrBreaches'],spells:['PAS_ID','IP_SPELL_ID','AdmitSite','AdmType','AdmissionMethod','Division','ADMIT_DTTM','DISCH_DTTM','LOS','Column1','DischargeWard','DischargDestination'],wards:['IP_SPELL_ID','IP_WSTAY_ID','WSTAY_COUNT','Ward','DISCH_WSTAY_FLAG'],episodes:['IP_SPELL_ID','IP_EPISODE_ID','EPI_Num','EpiSpec']};
+
+// STATE
+const data={ae:[],spells:[],wards:[],episodes:[]};
+const indices={spellsByID:{},wardsBySpell:{},aeBySpell:{},admitSpecBySpell:{},epiCountBySpell:{}};
+let results=null,charts={},totalRows=0;
+
+// DATE SETUP
+document.getElementById('parse-date-start').value='2024-10-23';
+document.getElementById('parse-date-end').value='2025-10-22';
+
+// UTILS
+function parseDate(v){
+if(!v)return null;
+if(v instanceof Date)return v;
+// Try standard parse first
+let d=new Date(v);
+if(!isNaN(d))return d;
+// Handle UK format DD/MM/YYYY HH:MM:SS
+if(typeof v==='string'){
+const ukMatch=v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
+if(ukMatch){
+const[,day,month,year,hr,min,sec]=ukMatch;
+d=new Date(parseInt(year),parseInt(month)-1,parseInt(day),parseInt(hr||0),parseInt(min||0),parseInt(sec||0));
+if(!isNaN(d))return d;
+}
+}
+return null;
+}
+function isInRange(dt,start,end){return dt&&dt>=start&&dt<=end;}
+function classifyWard(ward){if(!ward)return'UNKNOWN';if(CDU_LIST.has(ward))return'CDU';if(STS_LIST.has(ward))return'STS';return'WARD';}
+function isDayCaseWard(ward){return DAY_CASE_WARDS.has(ward);}
+function addFlow(obj,name){obj[name]=(obj[name]||0)+1;}
+function destroyChart(n){if(charts[n]){charts[n].destroy();charts[n]=null;}}
+
+// PARSING
+function streamParse(file,key,dateField,onComplete){
+const keepCols=new Set(COLS[key]),box=document.getElementById(key+'-upload'),progress=document.getElementById(key+'-progress'),status=document.getElementById(key+'-status'),rowsEl=document.getElementById(key+'-rows'),etaEl=document.getElementById(key+'-eta');
+const startDate=new Date(document.getElementById('parse-date-start').value),endDate=new Date(document.getElementById('parse-date-end').value);
+endDate.setHours(23,59,59,999);
+box.classList.add('loading');box.classList.remove('loaded');status.textContent='Parsing...';data[key]=[];
+let rowCount=0,keptCount=0,startTime=Date.now(),bytesProcessed=0;
+const fileSize=file.size;
+Papa.parse(file,{header:true,skipEmptyLines:true,chunk:function(chunk){
+bytesProcessed+=chunk.data.length*100;
+progress.style.width=Math.min(99,Math.round(bytesProcessed/fileSize*100))+'%';
+for(const row of chunk.data){
+rowCount++;
+if(dateField){const dt=parseDate(row[dateField]);if(!isInRange(dt,startDate,endDate))continue;}
+const slim={};for(const col of keepCols)if(row.hasOwnProperty(col))slim[col]=row[col];
+if(key==='ae'){slim._arrivalDt=parseDate(slim.ArrivalDttm);slim._leftDt=parseDate(slim.LeftDeptDttm);}
+if(key==='spells'){slim._admitDt=parseDate(slim.ADMIT_DTTM);slim._dischDt=parseDate(slim.DISCH_DTTM);}
+data[key].push(slim);keptCount++;
+}
+const elapsed=(Date.now()-startTime)/1000,rate=bytesProcessed/elapsed,remaining=Math.max(0,(fileSize-bytesProcessed)/rate);
+rowsEl.textContent=keptCount.toLocaleString()+' kept / '+rowCount.toLocaleString()+' read';
+etaEl.textContent=remaining>1?'~'+Math.round(remaining)+'s':'';
+},complete:function(){
+progress.style.width='100%';progress.classList.add('complete');box.classList.remove('loading');box.classList.add('loaded');
+status.textContent='✓ '+keptCount.toLocaleString()+' rows';status.classList.add('success');etaEl.textContent='';
+totalRows+=keptCount;document.getElementById('total-rows').textContent=totalRows.toLocaleString();
+document.getElementById('memory-indicator').style.display='block';onComplete();
+}});
+}
+
+function buildIndices(){
+indices.spellsByID={};
+for(const s of data.spells){
+if(s.IP_SPELL_ID!=null){
+// Store by both string and original type for flexible matching
+const id=s.IP_SPELL_ID;
+indices.spellsByID[id]=s;
+indices.spellsByID[String(id)]=s;
+}
+}
+indices.wardsBySpell={};
+for(const w of data.wards){
+if(w.IP_SPELL_ID==null)continue;
+const id=String(w.IP_SPELL_ID);
+if(!indices.wardsBySpell[id])indices.wardsBySpell[id]=[];
+indices.wardsBySpell[id].push(w);
+}
+for(const spellId in indices.wardsBySpell)indices.wardsBySpell[spellId].sort((a,b)=>(parseInt(a.WSTAY_COUNT)||0)-(parseInt(b.WSTAY_COUNT)||0));
+indices.aeBySpell={};
+for(const a of data.ae){
+if(a.IP_SPELL_ID!=null){
+const id=String(a.IP_SPELL_ID);
+indices.aeBySpell[id]=a;
+}
+}
+indices.admitSpecBySpell={};indices.epiCountBySpell={};
+for(const ep of data.episodes){
+if(ep.IP_SPELL_ID==null)continue;
+const spellId=String(ep.IP_SPELL_ID);
+indices.epiCountBySpell[spellId]=(indices.epiCountBySpell[spellId]||0)+1;
+const epiNum=parseInt(ep.EPI_Num)||0;
+if(epiNum===1||!indices.admitSpecBySpell[spellId])indices.admitSpecBySpell[spellId]=ep.EpiSpec||'Unknown';
+}
+}
+
+function checkReady(){document.getElementById('run-analysis').disabled=!(data.ae.length>0&&data.spells.length>0&&data.wards.length>0&&data.episodes.length>0);}
+
+document.getElementById('ae-file').addEventListener('change',e=>{if(e.target.files[0])streamParse(e.target.files[0],'ae','ArrivalDttm',checkReady);});
+document.getElementById('spells-file').addEventListener('change',e=>{if(e.target.files[0])streamParse(e.target.files[0],'spells','ADMIT_DTTM',checkReady);});
+document.getElementById('wards-file').addEventListener('change',e=>{if(e.target.files[0])streamParse(e.target.files[0],'wards',null,checkReady);});
+document.getElementById('episodes-file').addEventListener('change',e=>{if(e.target.files[0])streamParse(e.target.files[0],'episodes',null,checkReady);});
+
+// FLOW CLASSIFICATION
+function classifyFlowFromSpell(spell){
+const col1Type=classifyWard(spell.Column1||''),dischType=classifyWard(spell.DischargeWard||'');
+if(col1Type==='WARD')return{name:'ED → Ward Direct',admission:true};
+if(col1Type==='STS'){if(dischType==='WARD')return{name:'ED → STS → Ward',admission:true};if(dischType==='CDU')return{name:'ED → STS → CDU → ???',admission:null};return{name:'ED → STS → Discharge',admission:false};}
+if(col1Type==='CDU'){if(dischType==='WARD')return{name:'ED → CDU → Ward',admission:true};if(dischType==='STS')return{name:'ED → CDU → STS → ???',admission:null};return{name:'ED → CDU → Discharge',admission:false};}
+return{name:'ED → Unknown',admission:null};
+}
+
+function classifyFlowFromWardStays(wardStays,spell){
+if(!wardStays||wardStays.length===0)return classifyFlowFromSpell(spell);
+const seq=wardStays.map(w=>({ward:w.Ward,type:classifyWard(w.Ward)}));
+const first=seq[0],last=seq[seq.length-1];
+if(isDayCaseWard(first.ward))return{name:'Day Case Pathway',admission:null,dayCase:true};
+if(seq.length===1){if(first.type==='WARD')return{name:'ED → Ward Direct',admission:true};if(first.type==='STS')return{name:'ED → STS → Discharge',admission:false};if(first.type==='CDU')return{name:'ED → CDU → Discharge',admission:false};}
+if(seq.length===2){const[s1,s2]=seq;if(s1.type==='STS'&&s2.type==='WARD')return{name:'ED → STS → Ward',admission:true};if(s1.type==='STS'&&s2.type==='CDU')return{name:'ED → STS → CDU → Discharge',admission:false};if(s1.type==='STS'&&s2.type==='STS')return{name:'ED → STS → Discharge',admission:false};if(s1.type==='CDU'&&s2.type==='WARD')return{name:'ED → CDU → Ward',admission:true};if(s1.type==='CDU'&&s2.type==='STS')return{name:'ED → CDU → STS → Discharge',admission:false};if(s1.type==='CDU'&&s2.type==='CDU')return{name:'ED → CDU → Discharge',admission:false};if(s1.type==='WARD')return{name:'ED → Ward Direct',admission:true};}
+if(seq.length===3){const[s1,s2,s3]=seq;if(s1.type==='STS'&&s2.type==='CDU'&&s3.type==='WARD')return{name:'ED → STS → CDU → Ward',admission:true};if(s1.type==='STS'&&s2.type==='CDU'&&s3.type!=='WARD')return{name:'ED → STS → CDU → Discharge',admission:false};if(s1.type==='CDU'&&s2.type==='STS'&&s3.type==='WARD')return{name:'ED → CDU → STS → Ward',admission:true};if(s1.type==='CDU'&&s2.type==='STS'&&s3.type!=='WARD')return{name:'ED → CDU → STS → Discharge',admission:false};}
+const reachedWard=seq.some(s=>s.type==='WARD');
+return reachedWard?{name:'Complex → Ward',admission:true,complex:true}:{name:'Complex → Discharge',admission:false,complex:true};
+}
+
+function applyFlow(res,flow,aeSite,admitSite,spell){
+const flowName=flow.name,spellId=spell.IP_SPELL_ID,admitSpec=indices.admitSpecBySpell[spellId]||'Unknown';
+addFlow(res.byAESite[aeSite].flows,flowName);addFlow(res.bySite[admitSite].flows,flowName);addFlow(res.bySpecialty[admitSpec].flows,flowName);
+if(flow.dayCase){res.dayCaseAdmissions++;return;}
+if(flow.complex){if(flow.admission){res.complexAdmission++;res.bySite[admitSite].admissions++;res.bySpecialty[admitSpec].admissions++;}else{res.complexDischarge++;}return;}
+switch(flowName){
+case'ED → Ward Direct':res.edWardDirect++;res.bySite[admitSite].admissions++;res.bySpecialty[admitSpec].admissions++;break;
+case'ED → STS → Ward':res.edSTSWard++;res.bySite[admitSite].admissions++;res.bySpecialty[admitSpec].admissions++;break;
+case'ED → STS → Discharge':res.edSTSDischarge++;break;
+case'ED → STS → CDU → Ward':res.edSTSCDUWard++;res.bySite[admitSite].admissions++;res.bySpecialty[admitSpec].admissions++;break;
+case'ED → STS → CDU → Discharge':res.edSTSCDUDischarge++;break;
+case'ED → CDU → Ward':res.edCDUWard++;res.bySite[admitSite].admissions++;res.bySpecialty[admitSpec].admissions++;break;
+case'ED → CDU → Discharge':res.edCDUDischarge++;break;
+case'ED → CDU → STS → Ward':res.edCDUSTSWard++;res.bySite[admitSite].admissions++;res.bySpecialty[admitSpec].admissions++;break;
+case'ED → CDU → STS → Discharge':res.edCDUSTSDischarge++;break;
+}}
+
+// ANALYSIS
+function analyzeFlows(){
+buildIndices();
+const startDate=new Date(document.getElementById('parse-date-start').value),endDate=new Date(document.getElementById('parse-date-end').value);
+endDate.setHours(23,59,59,999);
+const res={totalAEAttendances:0,edDischarge:0,edWardDirect:0,edSTSDischarge:0,edSTSWard:0,edSTSCDUDischarge:0,edSTSCDUWard:0,edCDUDischarge:0,edCDUWard:0,edCDUSTSDischarge:0,edCDUSTSWard:0,complexAdmission:0,complexDischarge:0,aeNoSpell:0,aeSpellOutsideDivision:0,aeSpellNoWardStays:0,spellNoAE:0,dateMismatchDays:[],crossSiteCount:0,multipleAEPerSpell:0,dayCaseAdmissions:0,admissionMethodBreakdown:{},adTypeBreakdown:{},bySite:{},byAESite:{},bySpecialty:{},epiCountDistribution:{},spellsWithMultipleEpisodes:0,validationA:0,validationB:0,validationC:0,validationD:0,validationE:0,validationF:0};
+const spellsSeen=new Set(),aePerSpell={};
+
+for(const ae of data.ae){
+if(!ae._arrivalDt||!isInRange(ae._arrivalDt,startDate,endDate))continue;
+res.totalAEAttendances++;res.validationA++;
+const aeSite=ae.Site||'Unknown';
+if(!res.byAESite[aeSite])res.byAESite[aeSite]={total:0,flows:{}};
+res.byAESite[aeSite].total++;
+const spellId=ae.IP_SPELL_ID!=null?String(ae.IP_SPELL_ID):null;
+if(spellId)aePerSpell[spellId]=(aePerSpell[spellId]||0)+1;
+if(!spellId){res.edDischarge++;res.validationD++;addFlow(res.byAESite[aeSite].flows,'ED → Discharge');continue;}
+const spell=indices.spellsByID[spellId];
+if(!spell){res.edDischarge++;res.aeNoSpell++;addFlow(res.byAESite[aeSite].flows,'ED → Discharge');continue;}
+if(!DIVISION_LIST.has(spell.Division)){res.aeSpellOutsideDivision++;res.edDischarge++;res.validationD++;addFlow(res.byAESite[aeSite].flows,'ED → Discharge');continue;}
+res.admissionMethodBreakdown[spell.AdmissionMethod||'Unknown']=(res.admissionMethodBreakdown[spell.AdmissionMethod||'Unknown']||0)+1;
+res.adTypeBreakdown[spell.AdmType||'Unknown']=(res.adTypeBreakdown[spell.AdmType||'Unknown']||0)+1;
+if(ae._arrivalDt&&spell._admitDt){const arrDay=ae._arrivalDt.toDateString(),admDay=spell._admitDt.toDateString();if(arrDay!==admDay)res.dateMismatchDays.push({spellId,diffHrs:(spell._admitDt-ae._arrivalDt)/36e5,aeSite,admitSite:spell.AdmitSite});}
+const admitSite=spell.AdmitSite||'Unknown';
+if(aeSite!==admitSite&&aeSite!=='Unknown'&&admitSite!=='Unknown')res.crossSiteCount++;
+if(!res.bySite[admitSite])res.bySite[admitSite]={total:0,flows:{},admissions:0};
+res.bySite[admitSite].total++;
+const admitSpec=indices.admitSpecBySpell[spellId]||'Unknown';
+if(!res.bySpecialty[admitSpec])res.bySpecialty[admitSpec]={total:0,flows:{},admissions:0};
+res.bySpecialty[admitSpec].total++;
+const epiCount=indices.epiCountBySpell[spellId]||0;
+res.epiCountDistribution[epiCount]=(res.epiCountDistribution[epiCount]||0)+1;
+if(epiCount>1)res.spellsWithMultipleEpisodes++;
+spellsSeen.add(spellId);
+const wardStays=indices.wardsBySpell[spellId];
+if(!wardStays||wardStays.length===0){res.aeSpellNoWardStays++;const flow=classifyFlowFromSpell(spell);applyFlow(res,flow,aeSite,admitSite,spell);continue;}
+const flow=classifyFlowFromWardStays(wardStays,spell);
+applyFlow(res,flow,aeSite,admitSite,spell);
+}
+for(const spellId in aePerSpell)if(aePerSpell[spellId]>1)res.multipleAEPerSpell++;
+for(const spell of data.spells){
+const sid=String(spell.IP_SPELL_ID);
+if(!spellsSeen.has(sid)&&DIVISION_LIST.has(spell.Division))res.spellNoAE++;
+}
+res.validationB=res.edSTSDischarge+res.edSTSWard+res.edSTSCDUDischarge+res.edSTSCDUWard;
+res.validationC=res.edWardDirect+res.edCDUWard+res.edCDUDischarge+res.edCDUSTSWard+res.edCDUSTSDischarge;
+res.validationE=res.edSTSWard+res.edSTSCDUWard;
+res.validationF=res.validationB-res.validationE;
+results=res;return res;
+}
+
+document.getElementById('run-analysis').addEventListener('click',()=>{
+const res=analyzeFlows();
+document.getElementById('dashboard').classList.add('visible');
+renderSummary(res);renderFlows(res);renderSites(res);renderSpecialty(res);renderValidation(res);renderDiagnostics(res);
+});
+
+document.querySelectorAll('.tab').forEach(tab=>{tab.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));document.querySelectorAll('.tab-content').forEach(c=>c.style.display='none');tab.classList.add('active');document.getElementById('tab-'+tab.dataset.tab).style.display='block';});});
+
+function renderSummary(res){
+const totalAdmissions=res.edWardDirect+res.edSTSWard+res.edSTSCDUWard+res.edCDUWard+res.edCDUSTSWard+res.complexAdmission;
+const totalDischarges=res.edDischarge+res.edSTSDischarge+res.edSTSCDUDischarge+res.edCDUDischarge+res.edCDUSTSDischarge+res.complexDischarge;
+const admissionRate=res.totalAEAttendances>0?(totalAdmissions/res.totalAEAttendances*100).toFixed(1):0;
+document.getElementById('summary-metrics').innerHTML=`<div class="metric-card highlight"><div class="metric-value">${totalAdmissions.toLocaleString()}</div><div class="metric-label">Ward Admissions</div></div><div class="metric-card"><div class="metric-value">${res.totalAEAttendances.toLocaleString()}</div><div class="metric-label">A&E Attendances</div></div><div class="metric-card"><div class="metric-value">${admissionRate}%</div><div class="metric-label">Admission Rate</div></div><div class="metric-card danger"><div class="metric-value">${totalDischarges.toLocaleString()}</div><div class="metric-label">Non-Admissions</div></div><div class="metric-card warning"><div class="metric-value">${res.dayCaseAdmissions.toLocaleString()}</div><div class="metric-label">Day Case (Review)</div></div>`;
+destroyChart('outcomes');
+charts.outcomes=new Chart(document.getElementById('chart-outcomes'),{type:'doughnut',data:{labels:['Ward Admissions','ED Discharge','STS/CDU Discharge','Day Case'],datasets:[{data:[totalAdmissions,res.edDischarge,totalDischarges-res.edDischarge,res.dayCaseAdmissions],backgroundColor:['#48bb78','#fc8181','#ecc94b','#a0aec0']}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'right'}}}});
+const sites=Object.keys(res.bySite).sort();
+destroyChart('admissionsSite');
+charts.admissionsSite=new Chart(document.getElementById('chart-admissions-site'),{type:'bar',data:{labels:sites,datasets:[{label:'Admissions',data:sites.map(s=>res.bySite[s].admissions||0),backgroundColor:'#48bb78'},{label:'Total Spells',data:sites.map(s=>res.bySite[s].total||0),backgroundColor:'#a0aec0'}]},options:{responsive:true,maintainAspectRatio:false}});
+document.getElementById('summary-table').innerHTML=`<h3>Site Summary</h3><table><thead><tr><th>Site</th><th>A&E Att</th><th>Spells</th><th>Admissions</th><th>Rate</th></tr></thead><tbody>${sites.map(s=>{const sp=res.bySite[s]||{total:0,admissions:0},ae=res.byAESite[s]||{total:0},rate=sp.total>0?(sp.admissions/sp.total*100).toFixed(1):'-';return`<tr><td>${s}</td><td>${ae.total.toLocaleString()}</td><td>${sp.total.toLocaleString()}</td><td>${sp.admissions.toLocaleString()}</td><td>${rate}%</td></tr>`;}).join('')}</tbody></table>`;
+}
+
+function renderFlows(res){
+const flows=[{name:'ED → Discharge',count:res.edDischarge,type:'discharge'},{name:'ED → Ward Direct',count:res.edWardDirect,type:'admission'},{name:'ED → STS → Discharge',count:res.edSTSDischarge,type:'discharge'},{name:'ED → STS → Ward',count:res.edSTSWard,type:'admission'},{name:'ED → STS → CDU → Discharge',count:res.edSTSCDUDischarge,type:'discharge'},{name:'ED → STS → CDU → Ward',count:res.edSTSCDUWard,type:'admission'},{name:'ED → CDU → Discharge',count:res.edCDUDischarge,type:'discharge'},{name:'ED → CDU → Ward',count:res.edCDUWard,type:'admission'},{name:'ED → CDU → STS → Discharge',count:res.edCDUSTSDischarge,type:'discharge'},{name:'ED → CDU → STS → Ward',count:res.edCDUSTSWard,type:'admission'},{name:'Complex → Discharge',count:res.complexDischarge,type:'complex'},{name:'Complex → Ward',count:res.complexAdmission,type:'complex'},{name:'Day Case (Review)',count:res.dayCaseAdmissions,type:'complex'}];
+const total=flows.reduce((s,f)=>s+f.count,0);
+let html='<div class="flow-diagram">';
+for(const f of flows){if(f.count===0)continue;const pct=total>0?(f.count/total*100).toFixed(1):0;const cls=f.type==='admission'?'admission':(f.type==='discharge'?'discharge':'complex');html+=`<div class="flow-row ${cls}"><span class="flow-label">${f.name}</span><span class="flow-count">${f.count.toLocaleString()}</span><span class="flow-pct">${pct}%</span></div>`;}
+html+='</div>';document.getElementById('flows-container').innerHTML=html;
+}
+
+function renderSites(res){
+const sites=Object.keys(res.bySite).sort();
+document.getElementById('site-selector').innerHTML=sites.map((s,i)=>`<button class="site-btn ${i===0?'active':''}" data-site="${s}">${s}</button>`).join('');
+document.querySelectorAll('.site-btn').forEach(btn=>{btn.addEventListener('click',()=>{document.querySelectorAll('.site-btn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');renderSiteDetail(res,btn.dataset.site);});});
+if(sites.length>0)renderSiteDetail(res,sites[0]);
+destroyChart('siteComparison');
+charts.siteComparison=new Chart(document.getElementById('chart-site-comparison'),{type:'bar',data:{labels:sites,datasets:[{label:'Admission Rate %',data:sites.map(s=>{const d=res.bySite[s];return d.total>0?(d.admissions/d.total*100).toFixed(1):0;}),backgroundColor:'#4299e1'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}}}});
+}
+
+function renderSiteDetail(res,site){
+const d=res.bySite[site]||{total:0,flows:{},admissions:0};
+document.getElementById('site-metrics').innerHTML=`<div class="metric-card"><div class="metric-value">${d.total.toLocaleString()}</div><div class="metric-label">Spells</div></div><div class="metric-card highlight"><div class="metric-value">${d.admissions.toLocaleString()}</div><div class="metric-label">Admissions</div></div><div class="metric-card"><div class="metric-value">${d.total>0?(d.admissions/d.total*100).toFixed(1):0}%</div><div class="metric-label">Rate</div></div>`;
+const flowNames=Object.keys(d.flows).sort((a,b)=>d.flows[b]-d.flows[a]);
+destroyChart('siteFlows');
+charts.siteFlows=new Chart(document.getElementById('chart-site-flows'),{type:'bar',data:{labels:flowNames,datasets:[{data:flowNames.map(f=>d.flows[f]),backgroundColor:flowNames.map(f=>f.includes('Ward')&&!f.includes('Discharge')?'#48bb78':'#fc8181')}]},options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false}}}});
+document.getElementById('site-table').innerHTML=`<h3>Flows: ${site}</h3><table><thead><tr><th>Flow</th><th>Count</th><th>%</th></tr></thead><tbody>${flowNames.map(f=>{const ct=d.flows[f],pct=d.total>0?(ct/d.total*100).toFixed(1):0;return`<tr><td>${f}</td><td>${ct.toLocaleString()}</td><td>${pct}%</td></tr>`;}).join('')}</tbody></table>`;
+}
+
+function renderSpecialty(res){
+const specs=Object.entries(res.bySpecialty).filter(([_,v])=>v.total>=10).sort((a,b)=>b[1].total-a[1].total);
+const top=specs.slice(0,15),labels=top.map(([s])=>s.length>25?s.substring(0,22)+'...':s);
+destroyChart('specRate');
+charts.specRate=new Chart(document.getElementById('chart-spec-rate'),{type:'bar',data:{labels,datasets:[{label:'Admission Rate %',data:top.map(([_,v])=>v.total>0?(v.admissions/v.total*100).toFixed(1):0),backgroundColor:'#48bb78'}]},options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false}}}});
+const flowTypes=['ED → Ward Direct','ED → STS → Ward','ED → STS → Discharge','ED → CDU → Ward','ED → CDU → Discharge'],flowColors=['#48bb78','#4299e1','#fc8181','#9f7aea','#ed8936'];
+destroyChart('specFlows');
+charts.specFlows=new Chart(document.getElementById('chart-spec-flows'),{type:'bar',data:{labels,datasets:flowTypes.map((ft,i)=>({label:ft,data:top.map(([_,v])=>v.flows[ft]||0),backgroundColor:flowColors[i]}))},options:{responsive:true,maintainAspectRatio:false,scales:{x:{stacked:true},y:{stacked:true}},plugins:{legend:{position:'bottom'}}}});
+let html=`<h3>Specialty Breakdown (≥10 spells)</h3><table><thead><tr><th>Specialty</th><th>Total</th><th>Adm</th><th>Rate</th><th>Direct</th><th>STS→Ward</th><th>STS→Disch</th></tr></thead><tbody>`;
+for(const[spec,v]of specs){const rate=v.total>0?(v.admissions/v.total*100).toFixed(1):0;html+=`<tr><td>${spec}</td><td>${v.total.toLocaleString()}</td><td>${v.admissions.toLocaleString()}</td><td>${rate}%</td><td>${(v.flows['ED → Ward Direct']||0).toLocaleString()}</td><td>${((v.flows['ED → STS → Ward']||0)+(v.flows['ED → STS → CDU → Ward']||0)).toLocaleString()}</td><td>${((v.flows['ED → STS → Discharge']||0)+(v.flows['ED → STS → CDU → Discharge']||0)).toLocaleString()}</td></tr>`;}
+html+='</tbody></table>';document.getElementById('specialty-table').innerHTML=html;
+}
+
+function renderValidation(res){
+const newAdm=res.edWardDirect+res.edSTSWard+res.edSTSCDUWard+res.edCDUWard+res.edCDUSTSWard+res.complexAdmission,oldAdm=res.validationA-res.validationD-res.validationF;
+document.getElementById('validation-metrics').innerHTML=`<div class="metric-card"><div class="metric-value">${res.validationA.toLocaleString()}</div><div class="metric-label">A: Attendances</div></div><div class="metric-card"><div class="metric-value">${res.validationB.toLocaleString()}</div><div class="metric-label">B: STS Adm</div></div><div class="metric-card"><div class="metric-value">${res.validationC.toLocaleString()}</div><div class="metric-label">C: Direct+CDU</div></div><div class="metric-card"><div class="metric-value">${res.validationD.toLocaleString()}</div><div class="metric-label">D: ED Disch</div></div><div class="metric-card"><div class="metric-value">${res.validationE.toLocaleString()}</div><div class="metric-label">E: STS→Ward</div></div><div class="metric-card"><div class="metric-value">${res.validationF.toLocaleString()}</div><div class="metric-label">F: STS Disch</div></div>`;
+document.getElementById('validation-table').innerHTML=`<h3>Comparison</h3><table><thead><tr><th>Method</th><th>Value</th></tr></thead><tbody><tr><td>Old: A-D-F</td><td><strong>${oldAdm.toLocaleString()}</strong></td></tr><tr><td>New: Flow-based</td><td><strong>${newAdm.toLocaleString()}</strong></td></tr><tr><td>Difference</td><td><strong>${(newAdm-oldAdm).toLocaleString()}</strong></td></tr></tbody></table>`;
+}
+
+function renderDiagnostics(res){
+const mismatchCount=res.dateMismatchDays.length,avgMismatch=mismatchCount>0?(res.dateMismatchDays.reduce((s,d)=>s+d.diffHrs,0)/mismatchCount).toFixed(1):0;
+document.getElementById('diagnostic-cards').innerHTML=`<div class="diagnostic-card"><div class="label">A&E no spell</div><div class="value">${res.aeNoSpell.toLocaleString()}</div></div><div class="diagnostic-card"><div class="label">Outside Division</div><div class="value">${res.aeSpellOutsideDivision.toLocaleString()}</div></div><div class="diagnostic-card"><div class="label">No ward stays</div><div class="value">${res.aeSpellNoWardStays.toLocaleString()}</div></div><div class="diagnostic-card"><div class="label">Spell no A&E</div><div class="value">${res.spellNoAE.toLocaleString()}</div></div><div class="diagnostic-card"><div class="label">Cross-site</div><div class="value">${res.crossSiteCount.toLocaleString()}</div></div><div class="diagnostic-card"><div class="label">Multi A&E/spell</div><div class="value">${res.multipleAEPerSpell.toLocaleString()}</div></div><div class="diagnostic-card"><div class="label">Multi episodes</div><div class="value">${res.spellsWithMultipleEpisodes.toLocaleString()}</div></div><div class="diagnostic-card"><div class="label">Date mismatch</div><div class="value">${mismatchCount.toLocaleString()}</div></div><div class="diagnostic-card"><div class="label">Avg mismatch hrs</div><div class="value">${avgMismatch}h</div></div><div class="diagnostic-card"><div class="label">Ward stays loaded</div><div class="value">${data.wards.length.toLocaleString()}</div></div><div class="diagnostic-card"><div class="label">Spells in ward index</div><div class="value">${Object.keys(indices.wardsBySpell).length.toLocaleString()}</div></div>`;
+let html='<h3>Admission Method</h3><table><thead><tr><th>Method</th><th>Count</th></tr></thead><tbody>';
+for(const[m,c]of Object.entries(res.admissionMethodBreakdown).sort((a,b)=>b[1]-a[1]))html+=`<tr><td>${m}</td><td>${c.toLocaleString()}</td></tr>`;
+html+='</tbody></table><h3 style="margin-top:20px">Division Values in Data</h3><table><thead><tr><th>Division</th><th>In Filter?</th></tr></thead><tbody>';
+const allDivisions=new Set();
+for(const s of data.spells)if(s.Division)allDivisions.add(s.Division);
+for(const div of [...allDivisions].sort())html+=`<tr><td>${div}</td><td>${DIVISION_LIST.has(div)?'✓ Yes':'✗ No'}</td></tr>`;
+html+='</tbody></table><h3 style="margin-top:20px">Episodes per Spell</h3><table><thead><tr><th>Count</th><th>Spells</th></tr></thead><tbody>';
+for(const[c,s]of Object.entries(res.epiCountDistribution).sort((a,b)=>parseInt(a[0])-parseInt(b[0])))html+=`<tr><td>${c}</td><td>${s.toLocaleString()}</td></tr>`;
+html+='</tbody></table>';
+// Linkage diagnostic
+html+='<h3 style="margin-top:20px">Linkage Diagnostic</h3><table><thead><tr><th>Dataset</th><th>Sample ID Values</th><th>Type</th></tr></thead><tbody>';
+const aeSampleIds=data.ae.slice(0,5).map(a=>a.IP_SPELL_ID).filter(x=>x!=null);
+const spellSampleIds=data.spells.slice(0,5).map(s=>s.IP_SPELL_ID).filter(x=>x!=null);
+html+=`<tr><td>A&E IP_Spell_ID</td><td>${aeSampleIds.join(', ')||'(none)'}</td><td>${aeSampleIds.length>0?typeof aeSampleIds[0]:'n/a'}</td></tr>`;
+html+=`<tr><td>Spells IP_SPELL_ID</td><td>${spellSampleIds.join(', ')||'(none)'}</td><td>${spellSampleIds.length>0?typeof spellSampleIds[0]:'n/a'}</td></tr>`;
+// Check how many A&E have non-null IP_Spell_ID
+const aeWithSpellId=data.ae.filter(a=>a.IP_Spell_ID!=null&&a.IP_Spell_ID!=='').length;
+html+=`<tr><td>A&E with IP_Spell_ID</td><td colspan="2">${aeWithSpellId.toLocaleString()} / ${data.ae.length.toLocaleString()}</td></tr>`;
+// Check match rate
+let matchCount=0;
+for(const a of data.ae.slice(0,1000)){
+if(a.IP_Spell_ID!=null&&indices.spellsByID[String(a.IP_Spell_ID)])matchCount++;
+}
+html+=`<tr><td>Match rate (first 1000)</td><td colspan="2">${matchCount} / 1000</td></tr>`;
+html+='</tbody></table>';
+document.getElementById('diagnostic-table').innerHTML=html;
+}
+
+// === FACTORS ANALYSIS MODULE ===
+let factorsAdjusted = false;
+let factorsResults = null;
+
+document.getElementById('casemix-toggle').addEventListener('click', function() {
+factorsAdjusted = !factorsAdjusted;
+this.textContent = factorsAdjusted ? 'Adjusted Rates' : 'Raw Rates';
+this.classList.toggle('btn-primary', factorsAdjusted);
+if (factorsResults) renderFactors(factorsResults);
+});
+
+document.getElementById('run-factors').addEventListener('click', function() {
+try {
+runFactorsAnalysis();
+} catch(e) {
+console.error('Factors analysis error:', e);
+document.getElementById('factors-summary').innerHTML = `<div class="insight-box danger">Error running analysis: ${e.message}</div>`;
+}
+});
+
+function runFactorsAnalysis() {
+if (!results || data.ae.length === 0) {
+document.getElementById('factors-summary').innerHTML = '<div class="insight-box warning">Please run the main flow analysis first.</div>';
+return;
+}
+
+const siteFilter = document.getElementById('factors-site-filter').value;
+const startDate = new Date(document.getElementById('parse-date-start').value);
+const endDate = new Date(document.getElementById('parse-date-end').value);
+endDate.setHours(23, 59, 59, 999);
+
+// Build enriched A&E records with admission outcome
+const enriched = [];
+for (const ae of data.ae) {
+if (!ae._arrivalDt || !isInRange(ae._arrivalDt, startDate, endDate)) continue;
+if (siteFilter !== 'all' && ae.Site !== siteFilter) continue;
+
+const spellId = ae.IP_SPELL_ID != null && ae.IP_SPELL_ID !== '' ? String(ae.IP_SPELL_ID) : null;
+const spell = spellId ? indices.spellsByID[spellId] : null;
+
+// Determine if admitted using same logic as main analysis
+let admitted = false;
+if (spell && DIVISION_LIST.has(spell.Division)) {
+const wardStays = indices.wardsBySpell[spellId];
+let flow;
+if (!wardStays || wardStays.length === 0) {
+flow = classifyFlowFromSpell(spell);
+} else {
+flow = classifyFlowFromWardStays(wardStays, spell);
+}
+admitted = flow.admission === true;
+}
+
+// Calculate time metrics
+const arrivalDt = ae._arrivalDt;
+const leftDt = ae._leftDt;
+let minsInDept = null, minsToBreachAtDept = null;
+if (arrivalDt && leftDt) {
+minsInDept = (leftDt - arrivalDt) / 60000;
+minsToBreachAtDept = 240 - minsInDept; // 4hr = 240 mins
+}
+
+// Shift
+let shift = 'Unknown';
+if (arrivalDt) {
+const hr = arrivalDt.getHours();
+if (hr >= 0 && hr < 8) shift = 'Night (00-08)';
+else if (hr >= 8 && hr < 16) shift = 'Day (08-16)';
+else shift = 'Evening (16-24)';
+}
+
+// Day of week
+let dow = 'Unknown', dowNum = -1, isWeekend = false;
+if (arrivalDt) {
+dowNum = arrivalDt.getDay();
+const days = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+dow = days[dowNum];
+isWeekend = dowNum === 0 || dowNum === 6;
+}
+
+// Case-mix key
+const casemixKey = `${ae.Acuity || 'Unknown'}|${ae.PatientAgeAtArrivalGroup || 'Unknown'}`;
+
+enriched.push({
+ae, spell, admitted,
+site: ae.Site || 'Unknown',
+minsInDept, minsToBreachAtDept,
+shift, dow, dowNum, isWeekend,
+acuity: ae.Acuity || 'Unknown',
+ageBand: ae.PatientAgeAtArrivalGroup || 'Unknown',
+casemixKey,
+arrivalDt, leftDt
+});
+}
+
+// Group by site for occupancy calculation
+const bySite = {};
+for (const r of enriched) {
+if (!bySite[r.site]) bySite[r.site] = [];
+bySite[r.site].push(r);
+}
+
+// Calculate occupancy using sweep line algorithm (O(n log n) instead of O(n²))
+for (const site in bySite) {
+const siteRecords = bySite[site].filter(r => r.arrivalDt && r.leftDt);
+if (siteRecords.length === 0) continue;
+
+// Create events: +1 at arrival, -1 at departure
+const events = [];
+for (let i = 0; i < siteRecords.length; i++) {
+const r = siteRecords[i];
+events.push({ time: r.arrivalDt.getTime(), type: 1, idx: i });
+events.push({ time: r.leftDt.getTime(), type: -1, idx: i });
+}
+events.sort((a, b) => a.time - b.time || a.type - b.type);
+
+// Sweep through events tracking occupancy
+let currentOcc = 0;
+const occAtDeparture = new Array(siteRecords.length);
+for (const ev of events) {
+if (ev.type === 1) {
+currentOcc++;
+} else {
+occAtDeparture[ev.idx] = currentOcc;
+currentOcc--;
+}
+}
+
+// Assign back to records
+for (let i = 0; i < siteRecords.length; i++) {
+siteRecords[i].occupancy = occAtDeparture[i];
+}
+}
+
+// Set null for records without valid times
+for (const r of enriched) {
+if (r.occupancy === undefined) r.occupancy = null;
+}
+
+// Calculate occupancy quartiles per site
+const bySiteForQuartiles = {};
+for (const r of enriched) {
+if (!bySiteForQuartiles[r.site]) bySiteForQuartiles[r.site] = [];
+bySiteForQuartiles[r.site].push(r);
+}
+
+for (const site in bySiteForQuartiles) {
+const siteRecords = bySiteForQuartiles[site].filter(r => r.occupancy !== null);
+siteRecords.sort((a, b) => a.occupancy - b.occupancy);
+const n = siteRecords.length;
+if (n === 0) continue;
+const q1 = siteRecords[Math.floor(n * 0.25)]?.occupancy || 0;
+const q2 = siteRecords[Math.floor(n * 0.5)]?.occupancy || 0;
+const q3 = siteRecords[Math.floor(n * 0.75)]?.occupancy || 0;
+for (const r of bySiteForQuartiles[site]) {
+if (r.occupancy === null) r.occQuartile = 'Unknown';
+else if (r.occupancy <= q1) r.occQuartile = 'Q1 (Low)';
+else if (r.occupancy <= q2) r.occQuartile = 'Q2';
+else if (r.occupancy <= q3) r.occQuartile = 'Q3';
+else r.occQuartile = 'Q4 (High)';
+}
+}
+
+// 4hr proximity buckets
+for (const r of enriched) {
+if (r.minsToBreachAtDept === null) r.breachProximity = 'Unknown';
+else if (r.minsToBreachAtDept < 0) r.breachProximity = 'Already breached';
+else if (r.minsToBreachAtDept < 30) r.breachProximity = '<30 mins to breach';
+else if (r.minsToBreachAtDept < 60) r.breachProximity = '30-60 mins';
+else if (r.minsToBreachAtDept < 120) r.breachProximity = '60-120 mins';
+else r.breachProximity = '>120 mins';
+}
+
+factorsResults = { enriched, bySite };
+
+if (enriched.length === 0) {
+document.getElementById('factors-summary').innerHTML = '<div class="insight-box warning">No records to analyse. Check date range and site filter.</div>';
+return;
+}
+
+// Debug: count admissions and show in UI
+const admittedCount = enriched.filter(r => r.admitted).length;
+const withSpell = enriched.filter(r => r.spell).length;
+const inDivision = enriched.filter(r => r.spell && DIVISION_LIST.has(r.spell.Division)).length;
+
+// Debug: sample a few records to see flow classification
+let debugHtml = `<div class="insight-box warning"><strong>Debug Info:</strong><br>
+Total A&E records: ${enriched.length.toLocaleString()}<br>
+With linked spell: ${withSpell.toLocaleString()}<br>
+Spell in Division: ${inDivision.toLocaleString()}<br>
+Classified as admitted: ${admittedCount.toLocaleString()}<br><br>
+<strong>Sample Flow Classifications:</strong><br>`;
+
+const sampleWithSpell = enriched.filter(r => r.spell && DIVISION_LIST.has(r.spell.Division)).slice(0, 5);
+for (const r of sampleWithSpell) {
+const spellId = String(r.ae.IP_SPELL_ID);
+const wardStays = indices.wardsBySpell[spellId];
+const flow = wardStays && wardStays.length > 0 
+? classifyFlowFromWardStays(wardStays, r.spell)
+: classifyFlowFromSpell(r.spell);
+const firstWard = wardStays?.[0]?.Ward || 'none';
+const firstWardType = classifyWard(firstWard);
+debugHtml += `Spell ${spellId}: ${wardStays?.length || 0} ward stays, First ward: "${firstWard}" (${firstWardType}), Flow: ${flow.name}, Admission: ${flow.admission}<br>`;
+}
+debugHtml += '</div>';
+
+document.getElementById('factors-detail').innerHTML = debugHtml;
+
+renderFactors(factorsResults);
+}
+
+function calcStats(data, groupFn, labelOrder) {
+const groups = {};
+const casemixGroups = {};
+
+for (const r of data) {
+const g = groupFn(r);
+if (!groups[g]) groups[g] = { total: 0, admitted: 0 };
+groups[g].total++;
+if (r.admitted) groups[g].admitted++;
+
+// Case-mix stratified
+const cmKey = `${g}|${r.casemixKey}`;
+if (!casemixGroups[cmKey]) casemixGroups[cmKey] = { total: 0, admitted: 0 };
+casemixGroups[cmKey].total++;
+if (r.admitted) casemixGroups[cmKey].admitted++;
+}
+
+const labels = labelOrder || Object.keys(groups).sort();
+const raw = labels.map(l => {
+const g = groups[l] || { total: 0, admitted: 0 };
+return { label: l, total: g.total, admitted: g.admitted, rate: g.total > 0 ? g.admitted / g.total : 0 };
+});
+
+// Case-mix adjusted (Mantel-Haenszel style pooling)
+const adjusted = labels.map(l => {
+let sumWeight = 0, sumWeightedRate = 0;
+const casemixStrata = new Set(data.map(r => r.casemixKey));
+for (const cm of casemixStrata) {
+const key = `${l}|${cm}`;
+const stratum = casemixGroups[key];
+if (!stratum || stratum.total < 5) continue;
+const weight = stratum.total;
+const rate = stratum.admitted / stratum.total;
+sumWeight += weight;
+sumWeightedRate += weight * rate;
+}
+const adjRate = sumWeight > 0 ? sumWeightedRate / sumWeight : 0;
+const g = groups[l] || { total: 0, admitted: 0 };
+return { label: l, total: g.total, admitted: g.admitted, rate: adjRate };
+});
+
+// Reference group (first with sufficient N)
+const refRaw = raw.find(r => r.total >= 30) || raw[0];
+const refAdj = adjusted.find(r => r.total >= 30) || adjusted[0];
+
+// Calculate RR and CI
+const withStats = (arr, ref) => arr.map(r => {
+if (r.label === ref.label || ref.rate === 0 || r.total === 0) {
+return { ...r, rr: r.label === ref.label ? 1 : null, ciLow: null, ciHigh: null, pValue: null, sig: false };
+}
+const rr = r.rate / ref.rate;
+// Log method for CI
+const seLogRR = Math.sqrt((1 - ref.rate) / (ref.rate * ref.total) + (1 - r.rate) / (r.rate * r.total + 0.001));
+const ciLow = rr * Math.exp(-1.96 * seLogRR);
+const ciHigh = rr * Math.exp(1.96 * seLogRR);
+// Chi-square
+const a = r.admitted, b = r.total - r.admitted;
+const c = ref.admitted, d = ref.total - ref.admitted;
+const n = a + b + c + d;
+const expected = (a + b) * (a + c) / n;
+const chi2 = expected > 0 ? Math.pow(a - expected, 2) / expected : 0;
+const pValue = 1 - chiSquareCDF(chi2, 1);
+const sig = pValue < 0.05;
+return { ...r, rr, ciLow, ciHigh, pValue, sig };
+});
+
+return { raw: withStats(raw, refRaw), adjusted: withStats(adjusted, refAdj) };
+}
+
+function chiSquareCDF(x, df) {
+if (x < 0) return 0;
+const k = df / 2;
+return lowerIncompleteGamma(k, x / 2) / gamma(k);
+}
+
+function gamma(z) {
+const g = 7;
+const c = [0.99999999999980993,676.5203681218851,-1259.1392167224028,771.32342877765313,-176.61502916214059,12.507343278686905,-0.13857109526572012,9.9843695780195716e-6,1.5056327351493116e-7];
+if (z < 0.5) return Math.PI / (Math.sin(Math.PI * z) * gamma(1 - z));
+z -= 1;
+let x = c[0];
+for (let i = 1; i < g + 2; i++) x += c[i] / (z + i);
+const t = z + g + 0.5;
+return Math.sqrt(2 * Math.PI) * Math.pow(t, z + 0.5) * Math.exp(-t) * x;
+}
+
+function lowerIncompleteGamma(s, x) {
+let sum = 0, term = 1 / s;
+for (let n = 0; n < 100; n++) {
+sum += term;
+term *= x / (s + n + 1);
+if (Math.abs(term) < 1e-10) break;
+}
+return Math.pow(x, s) * Math.exp(-x) * sum;
+}
+
+function renderFactors(fr) {
+const data = fr.enriched;
+const useAdjusted = factorsAdjusted;
+
+// 4-hour proximity
+const breachOrder = ['>120 mins', '60-120 mins', '30-60 mins', '<30 mins to breach', 'Already breached'];
+const breachStats = calcStats(data, r => r.breachProximity, breachOrder);
+
+// Shift
+const shiftOrder = ['Night (00-08)', 'Day (08-16)', 'Evening (16-24)'];
+const shiftStats = calcStats(data, r => r.shift, shiftOrder);
+
+// Day of week
+const dowOrder = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const dowStats = calcStats(data, r => r.dow, dowOrder);
+
+// Occupancy
+const occOrder = ['Q1 (Low)', 'Q2', 'Q3', 'Q4 (High)'];
+const occStats = calcStats(data, r => r.occQuartile, occOrder);
+
+// Site variation
+const sites = [...new Set(data.map(r => r.site))].filter(s => s !== 'Unknown').sort();
+const siteStats = calcStats(data, r => r.site, sites);
+
+// Populate site filter if empty
+const siteSelect = document.getElementById('factors-site-filter');
+if (siteSelect.options.length <= 1) {
+sites.forEach(s => {
+const opt = document.createElement('option');
+opt.value = s; opt.textContent = s;
+siteSelect.appendChild(opt);
+});
+}
+
+// Summary table
+const allStats = [
+{ factor: '4-Hour Proximity', stats: useAdjusted ? breachStats.adjusted : breachStats.raw, ref: '>120 mins' },
+{ factor: 'Shift', stats: useAdjusted ? shiftStats.adjusted : shiftStats.raw, ref: 'Day (08-16)' },
+{ factor: 'Day of Week', stats: useAdjusted ? dowStats.adjusted : dowStats.raw, ref: 'Monday' },
+{ factor: 'Occupancy Quartile', stats: useAdjusted ? occStats.adjusted : occStats.raw, ref: 'Q1 (Low)' },
+{ factor: 'Site', stats: useAdjusted ? siteStats.adjusted : siteStats.raw, ref: sites[0] }
+];
+
+let summaryHtml = `<h3>Factor Summary (${useAdjusted ? 'Case-mix Adjusted' : 'Raw Rates'})</h3><table><thead><tr><th>Factor</th><th>Level</th><th>N</th><th>Admitted</th><th>Rate</th><th>RR</th><th>95% CI</th><th>Sig</th></tr></thead><tbody>`;
+for (const f of allStats) {
+for (const s of f.stats) {
+if (s.total === 0) continue;
+const rrStr = s.rr === 1 ? '1.00 (Ref)' : (s.rr !== null ? s.rr.toFixed(2) : '-');
+const ciStr = s.rr === 1 ? '-' : (s.ciLow !== null ? `${s.ciLow.toFixed(2)}-${s.ciHigh.toFixed(2)}` : '-');
+const sigStr = s.rr === 1 ? '(Reference)' : (s.sig ? '✓ *' : '');
+summaryHtml += `<tr class="${s.sig ? 'highlight-row' : ''}"><td>${f.factor}</td><td>${s.label}</td><td>${s.total.toLocaleString()}</td><td>${s.admitted.toLocaleString()}</td><td>${(s.rate * 100).toFixed(1)}%</td><td>${rrStr}</td><td>${ciStr}</td><td>${sigStr}</td></tr>`;
+}
+}
+summaryHtml += '</tbody></table>';
+document.getElementById('factors-summary').innerHTML = summaryHtml;
+
+// Charts
+const chartData = useAdjusted ? breachStats.adjusted : breachStats.raw;
+destroyChart('4hr');
+charts['4hr'] = new Chart(document.getElementById('chart-4hr'), {
+type: 'bar',
+data: {
+labels: chartData.map(d => d.label),
+datasets: [{ label: 'Admission Rate %', data: chartData.map(d => (d.rate * 100).toFixed(1)), backgroundColor: chartData.map(d => d.sig ? '#fc8181' : '#4299e1') }]
+},
+options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, max: 100 } } }
+});
+
+const shiftData = useAdjusted ? shiftStats.adjusted : shiftStats.raw;
+destroyChart('shift');
+charts['shift'] = new Chart(document.getElementById('chart-shift'), {
+type: 'bar',
+data: {
+labels: shiftData.map(d => d.label),
+datasets: [{ label: 'Admission Rate %', data: shiftData.map(d => (d.rate * 100).toFixed(1)), backgroundColor: shiftData.map(d => d.sig ? '#fc8181' : '#48bb78') }]
+},
+options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, max: 100 } } }
+});
+
+const dowData = useAdjusted ? dowStats.adjusted : dowStats.raw;
+destroyChart('dow');
+charts['dow'] = new Chart(document.getElementById('chart-dow'), {
+type: 'bar',
+data: {
+labels: dowData.map(d => d.label),
+datasets: [{ label: 'Admission Rate %', data: dowData.map(d => (d.rate * 100).toFixed(1)), backgroundColor: dowData.map(d => d.sig ? '#fc8181' : (d.label === 'Saturday' || d.label === 'Sunday' ? '#ecc94b' : '#9f7aea')) }]
+},
+options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, max: 100 } } }
+});
+
+const occData = useAdjusted ? occStats.adjusted : occStats.raw;
+destroyChart('occupancy');
+charts['occupancy'] = new Chart(document.getElementById('chart-occupancy'), {
+type: 'bar',
+data: {
+labels: occData.map(d => d.label),
+datasets: [{ label: 'Admission Rate %', data: occData.map(d => (d.rate * 100).toFixed(1)), backgroundColor: occData.map(d => d.sig ? '#fc8181' : '#ed8936') }]
+},
+options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, max: 100 } } }
+});
+
+const siteData = useAdjusted ? siteStats.adjusted : siteStats.raw;
+destroyChart('siteVariation');
+charts['siteVariation'] = new Chart(document.getElementById('chart-site-variation'), {
+type: 'bar',
+data: {
+labels: siteData.map(d => d.label),
+datasets: [{ label: 'Admission Rate %', data: siteData.map(d => (d.rate * 100).toFixed(1)), backgroundColor: siteData.map(d => d.sig ? '#fc8181' : '#a0aec0') }]
+},
+options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, max: 100 } } }
+});
+
+// Detail table
+let detailHtml = '<h3>Key Findings</h3><ul style="margin:12px 0;padding-left:20px;font-size:.85rem">';
+const findings = [];
+
+// 4hr finding
+const nearBreach = chartData.find(d => d.label === '<30 mins to breach');
+const farBreach = chartData.find(d => d.label === '>120 mins');
+if (nearBreach && farBreach && nearBreach.rr) {
+findings.push(`<li><strong>4-Hour Proximity:</strong> Patients <30 mins from breach have ${nearBreach.rr.toFixed(2)}x the admission rate vs >120 mins (${(nearBreach.rate*100).toFixed(1)}% vs ${(farBreach.rate*100).toFixed(1)}%)${nearBreach.sig ? ' - <strong>statistically significant</strong>' : ''}</li>`);
+}
+
+// Shift finding
+const nightShift = shiftData.find(d => d.label === 'Night (00-08)');
+const dayShift = shiftData.find(d => d.label === 'Day (08-16)');
+if (nightShift && dayShift) {
+findings.push(`<li><strong>Shift Pattern:</strong> Night shift admission rate ${(nightShift.rate*100).toFixed(1)}% vs Day ${(dayShift.rate*100).toFixed(1)}%${nightShift.sig ? ' - <strong>statistically significant</strong>' : ''}</li>`);
+}
+
+// Weekend finding
+const friday = dowData.find(d => d.label === 'Friday');
+const sunday = dowData.find(d => d.label === 'Sunday');
+const monday = dowData.find(d => d.label === 'Monday');
+if (friday && sunday && monday) {
+findings.push(`<li><strong>Weekend Effect:</strong> Friday ${(friday.rate*100).toFixed(1)}%, Sunday ${(sunday.rate*100).toFixed(1)}%, Monday ${(monday.rate*100).toFixed(1)}%${friday.sig || sunday.sig ? ' - <strong>significant variation</strong>' : ''}</li>`);
+}
+
+// Occupancy finding
+const lowOcc = occData.find(d => d.label === 'Q1 (Low)');
+const highOcc = occData.find(d => d.label === 'Q4 (High)');
+if (lowOcc && highOcc && highOcc.rr) {
+findings.push(`<li><strong>Overcrowding:</strong> High occupancy (Q4) admission rate ${(highOcc.rate*100).toFixed(1)}% vs Low (Q1) ${(lowOcc.rate*100).toFixed(1)}% - RR ${highOcc.rr.toFixed(2)}${highOcc.sig ? ' - <strong>statistically significant</strong>' : ''}</li>`);
+}
+
+// Site variation
+const sigSites = siteData.filter(d => d.sig);
+if (sigSites.length > 0) {
+findings.push(`<li><strong>Site Variation:</strong> Significant differences at: ${sigSites.map(s => s.label).join(', ')}</li>`);
+}
+
+detailHtml += findings.join('') + '</ul>';
+document.getElementById('factors-detail').innerHTML = detailHtml;
+}
+</script>
+</body>
+</html>
