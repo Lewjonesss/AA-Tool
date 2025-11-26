@@ -452,7 +452,70 @@ document.getElementById('validation-table').innerHTML=`<h3>Comparison</h3><table
 function renderDiagnostics(res){
 const mismatchCount=res.dateMismatchDays.length,avgMismatch=mismatchCount>0?(res.dateMismatchDays.reduce((s,d)=>s+d.diffHrs,0)/mismatchCount).toFixed(1):0;
 document.getElementById('diagnostic-cards').innerHTML=`<div class="diagnostic-card"><div class="label">A&E no spell</div><div class="value">${res.aeNoSpell.toLocaleString()}</div></div><div class="diagnostic-card"><div class="label">Outside Division</div><div class="value">${res.aeSpellOutsideDivision.toLocaleString()}</div></div><div class="diagnostic-card"><div class="label">No ward stays</div><div class="value">${res.aeSpellNoWardStays.toLocaleString()}</div></div><div class="diagnostic-card"><div class="label">Spell no A&E</div><div class="value">${res.spellNoAE.toLocaleString()}</div></div><div class="diagnostic-card"><div class="label">Cross-site</div><div class="value">${res.crossSiteCount.toLocaleString()}</div></div><div class="diagnostic-card"><div class="label">Multi A&E/spell</div><div class="value">${res.multipleAEPerSpell.toLocaleString()}</div></div><div class="diagnostic-card"><div class="label">Multi episodes</div><div class="value">${res.spellsWithMultipleEpisodes.toLocaleString()}</div></div><div class="diagnostic-card"><div class="label">Date mismatch</div><div class="value">${mismatchCount.toLocaleString()}</div></div><div class="diagnostic-card"><div class="label">Avg mismatch hrs</div><div class="value">${avgMismatch}h</div></div><div class="diagnostic-card"><div class="label">Ward stays loaded</div><div class="value">${data.wards.length.toLocaleString()}</div></div><div class="diagnostic-card"><div class="label">Spells in ward index</div><div class="value">${Object.keys(indices.wardsBySpell).length.toLocaleString()}</div></div>`;
-let html='<h3>Admission Method</h3><table><thead><tr><th>Method</th><th>Count</th></tr></thead><tbody>';
+
+// Ward Classification Analysis
+const wardClassCounts={STS:0,CDU:0,WARD:0,UNKNOWN:0};
+const wardNameCounts=new Map();
+const firstWardCounts={STS:0,CDU:0,WARD:0,UNKNOWN:0};
+const stsWardsFound=new Set();
+
+// Count all wards by classification
+for(const w of data.wards){
+const ward=w.Ward||'';
+const classification=classifyWard(ward);
+wardClassCounts[classification]++;
+wardNameCounts.set(ward,(wardNameCounts.get(ward)||0)+1);
+if(classification==='STS')stsWardsFound.add(ward);
+}
+
+// Count first ward in each spell
+for(const[spellId,wardStays]of indices.wardsBySpell){
+if(wardStays&&wardStays.length>0){
+const firstWard=wardStays[0].Ward||'';
+const classification=classifyWard(firstWard);
+firstWardCounts[classification]++;
+}
+}
+
+// Get top 30 wards classified as WARD (regular wards not in STS/CDU)
+const regularWards=[...wardNameCounts.entries()]
+.filter(([ward,_])=>classifyWard(ward)==='WARD')
+.sort((a,b)=>b[1]-a[1])
+.slice(0,30);
+
+let html='<h3>Ward Classification Summary</h3><table><thead><tr><th>Classification</th><th>Count</th><th>%</th></tr></thead><tbody>';
+const totalWardStays=data.wards.length;
+for(const[classification,count]of Object.entries(wardClassCounts)){
+const pct=totalWardStays>0?(count/totalWardStays*100).toFixed(1):0;
+html+=`<tr><td><strong>${classification}</strong></td><td>${count.toLocaleString()}</td><td>${pct}%</td></tr>`;
+}
+html+=`</tbody></table>`;
+
+html+='<h3 style="margin-top:20px">First Ward in Spell Breakdown</h3><table><thead><tr><th>Classification</th><th>Spells</th><th>%</th></tr></thead><tbody>';
+const totalSpellsWithWards=Object.values(firstWardCounts).reduce((a,b)=>a+b,0);
+for(const[classification,count]of Object.entries(firstWardCounts)){
+const pct=totalSpellsWithWards>0?(count/totalSpellsWithWards*100).toFixed(1):0;
+html+=`<tr><td><strong>${classification}</strong></td><td>${count.toLocaleString()}</td><td>${pct}%</td></tr>`;
+}
+html+='</tbody></table>';
+
+html+='<h3 style="margin-top:20px">Top 30 Wards Classified as Regular (WARD) - Potential Mismatches</h3><table><thead><tr><th>Ward Name</th><th>Count</th></tr></thead><tbody>';
+for(const[ward,count]of regularWards){
+html+=`<tr><td>${ward||'(blank)'}</td><td>${count.toLocaleString()}</td></tr>`;
+}
+html+='</tbody></table>';
+
+html+='<h3 style="margin-top:20px">STS Wards Found in Data</h3><table><thead><tr><th>Ward Name</th><th>In Data?</th><th>Count</th></tr></thead><tbody>';
+const stsWardsArray=[...STS_LIST].sort();
+for(const ward of stsWardsArray){
+const inData=stsWardsFound.has(ward);
+const count=wardNameCounts.get(ward)||0;
+const rowClass=inData?'':'highlight-row';
+html+=`<tr class="${rowClass}"><td>${ward}</td><td>${inData?'✓ Yes':'✗ No'}</td><td>${count.toLocaleString()}</td></tr>`;
+}
+html+='</tbody></table>';
+
+html+='<h3 style="margin-top:20px">Admission Method</h3><table><thead><tr><th>Method</th><th>Count</th></tr></thead><tbody>';
 for(const[m,c]of Object.entries(res.admissionMethodBreakdown).sort((a,b)=>b[1]-a[1]))html+=`<tr><td>${m}</td><td>${c.toLocaleString()}</td></tr>`;
 html+='</tbody></table><h3 style="margin-top:20px">Division Values in Data</h3><table><thead><tr><th>Division</th><th>In Filter?</th></tr></thead><tbody>';
 const allDivisions=new Set();
@@ -473,7 +536,7 @@ html+=`<tr><td>A&E with IP_Spell_ID</td><td colspan="2">${aeWithSpellId.toLocale
 // Check match rate
 let matchCount=0;
 for(const a of data.ae.slice(0,1000)){
-if(a.IP_Spell_ID!=null&&indices.spellsByID.has(String(a.IP_Spell_ID)))matchCount++;
+if(a.IP_Spell_ID!=null&&indices.spellsByID.has(String(a.IP_SPELL_ID)))matchCount++;
 }
 html+=`<tr><td>Match rate (first 1000)</td><td colspan="2">${matchCount} / 1000</td></tr>`;
 html+='</tbody></table>';
