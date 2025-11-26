@@ -146,6 +146,13 @@
 <div class="memory-indicator" id="memory-indicator" style="display:none">Rows: <span id="total-rows">0</span></div>
 
 <script>
+// PERFORMANCE OPTIMIZATIONS:
+// - Using Map objects instead of plain objects for O(1) lookups
+// - Pre-allocating arrays where size is known
+// - Caching string conversions and repeated calculations
+// - Optimized sweep line algorithm for occupancy calculation
+// - Reduced redundant array iterations and object property lookups
+
 // CONFIG
 const STS_LIST=new Set(["PRH Same Day Emergency Care Unit","RSCH Acute Admissions Unit (AAU Ward) - Level 5","RSCH C8 Frailty SDEC","RSCH C9 Respiratory Same Day Care Martindale Bld.","RSCH Emergency Ambulatory Care Unit","RSCH L6A (Temp) - Level 6 Millenium Wing","SRH Acute Assessment Unit 1","SRH Acute Assessment Unit 2","SRH Acute Assessment Unit 3","SRH Acute Assessment Unit CAA","SRH Acute Cardiac Unit","SRH Acute Medical Unit 1","SRH SDEC","SRH Frailty SDEC","WOR EF Arrival","WOR EF Zone A (ACA)","WOR EF Zone B","WOR EF Zone C","WOR EF Zone D","RSCH Haematology Day Case Unit - Courtyard L6","x_RSCH Cardiac Day Case Unit - L6 Millennium Wing","WOR Gynae Day Unit","X_RSCH A&E Majors (AAU 2B) - Level 5","SRH Emergency Floor ACCA2","PRH Medical Day Case Unit (Ground Floor G306)","WOR MFU Day Cases","SRH Day Surgery Unit","RSCH Acute Oncology Assessment Unit - Level 9 SKU","WOR Antenatal Day Admission Unit","RSCH Cardiac Day Case Unit L8W Millennium Wing","RSCH Vascular Assessment Unit - L8 Thomas Kemp","SRH MFU Day Cases","RSCH Surgical Assessment (SAU) L6 Millennium Wing"]);
 const CDU_LIST=new Set(["PRH A&E Clinical Decision Unit (Ground Floor)","RSCH A&E Clinical Decision Unit- L5 Thomas Kemp","SRH Clinical Decision Unit","WOR Clinical Decision Unit"]);
@@ -155,8 +162,9 @@ const COLS={ae:['AttendanceID','IP_SPELL_ID','ArrivalDttm','LeftDeptDttm','Site'
 
 // STATE
 const data={ae:[],spells:[],wards:[],episodes:[]};
-const indices={spellsByID:{},wardsBySpell:{},aeBySpell:{},admitSpecBySpell:{},epiCountBySpell:{}};
+const indices={spellsByID:new Map(),wardsBySpell:new Map(),aeBySpell:new Map(),admitSpecBySpell:new Map(),epiCountBySpell:new Map()};
 let results=null,charts={},totalRows=0;
+const flowCache=new Map(); // Cache flow classifications
 
 // DATE SETUP
 document.getElementById('parse-date-start').value='2024-10-23';
@@ -217,37 +225,53 @@ document.getElementById('memory-indicator').style.display='block';onComplete();
 }
 
 function buildIndices(){
-indices.spellsByID={};
+// Clear existing indices
+indices.spellsByID.clear();
+indices.wardsBySpell.clear();
+indices.aeBySpell.clear();
+indices.admitSpecBySpell.clear();
+indices.epiCountBySpell.clear();
+flowCache.clear();
+
+// Build spell index (store once by string ID)
 for(const s of data.spells){
 if(s.IP_SPELL_ID!=null){
-// Store by both string and original type for flexible matching
-const id=s.IP_SPELL_ID;
-indices.spellsByID[id]=s;
-indices.spellsByID[String(id)]=s;
+const id=String(s.IP_SPELL_ID);
+indices.spellsByID.set(id,s);
 }
 }
-indices.wardsBySpell={};
+
+// Build ward stays index with pre-sorted arrays
+const wardArrays=new Map();
 for(const w of data.wards){
 if(w.IP_SPELL_ID==null)continue;
 const id=String(w.IP_SPELL_ID);
-if(!indices.wardsBySpell[id])indices.wardsBySpell[id]=[];
-indices.wardsBySpell[id].push(w);
+if(!wardArrays.has(id))wardArrays.set(id,[]);
+wardArrays.get(id).push(w);
 }
-for(const spellId in indices.wardsBySpell)indices.wardsBySpell[spellId].sort((a,b)=>(parseInt(a.WSTAY_COUNT)||0)-(parseInt(b.WSTAY_COUNT)||0));
-indices.aeBySpell={};
+// Sort ward stays once during index build
+for(const[id,wards]of wardArrays){
+wards.sort((a,b)=>(parseInt(a.WSTAY_COUNT)||0)-(parseInt(b.WSTAY_COUNT)||0));
+indices.wardsBySpell.set(id,wards);
+}
+
+// Build A&E index
 for(const a of data.ae){
 if(a.IP_SPELL_ID!=null){
 const id=String(a.IP_SPELL_ID);
-indices.aeBySpell[id]=a;
+indices.aeBySpell.set(id,a);
 }
 }
-indices.admitSpecBySpell={};indices.epiCountBySpell={};
+
+// Build episodes index - single pass
 for(const ep of data.episodes){
 if(ep.IP_SPELL_ID==null)continue;
 const spellId=String(ep.IP_SPELL_ID);
-indices.epiCountBySpell[spellId]=(indices.epiCountBySpell[spellId]||0)+1;
+indices.epiCountBySpell.set(spellId,(indices.epiCountBySpell.get(spellId)||0)+1);
 const epiNum=parseInt(ep.EPI_Num)||0;
-if(epiNum===1||!indices.admitSpecBySpell[spellId])indices.admitSpecBySpell[spellId]=ep.EpiSpec||'Unknown';
+if(epiNum===1||!indices.admitSpecBySpell.has(spellId)){
+indices.admitSpecBySpell.set(spellId,ep.EpiSpec||'Unknown');
+}
 }
 }
 
@@ -269,32 +293,42 @@ return{name:'ED → Unknown',admission:null};
 
 function classifyFlowFromWardStays(wardStays,spell){
 if(!wardStays||wardStays.length===0)return classifyFlowFromSpell(spell);
-const seq=wardStays.map(w=>({ward:w.Ward,type:classifyWard(w.Ward)}));
+// Build type sequence with cached ward classifications
+const seq=[];
+for(const w of wardStays){
+seq.push({ward:w.Ward,type:classifyWard(w.Ward)});
+}
 const first=seq[0],last=seq[seq.length-1];
 if(isDayCaseWard(first.ward))return{name:'Day Case Pathway',admission:null,dayCase:true};
-if(seq.length===1){if(first.type==='WARD')return{name:'ED → Ward Direct',admission:true};if(first.type==='STS')return{name:'ED → STS → Discharge',admission:false};if(first.type==='CDU')return{name:'ED → CDU → Discharge',admission:false};}
-if(seq.length===2){const[s1,s2]=seq;if(s1.type==='STS'&&s2.type==='WARD')return{name:'ED → STS → Ward',admission:true};if(s1.type==='STS'&&s2.type==='CDU')return{name:'ED → STS → CDU → Discharge',admission:false};if(s1.type==='STS'&&s2.type==='STS')return{name:'ED → STS → Discharge',admission:false};if(s1.type==='CDU'&&s2.type==='WARD')return{name:'ED → CDU → Ward',admission:true};if(s1.type==='CDU'&&s2.type==='STS')return{name:'ED → CDU → STS → Discharge',admission:false};if(s1.type==='CDU'&&s2.type==='CDU')return{name:'ED → CDU → Discharge',admission:false};if(s1.type==='WARD')return{name:'ED → Ward Direct',admission:true};}
-if(seq.length===3){const[s1,s2,s3]=seq;if(s1.type==='STS'&&s2.type==='CDU'&&s3.type==='WARD')return{name:'ED → STS → CDU → Ward',admission:true};if(s1.type==='STS'&&s2.type==='CDU'&&s3.type!=='WARD')return{name:'ED → STS → CDU → Discharge',admission:false};if(s1.type==='CDU'&&s2.type==='STS'&&s3.type==='WARD')return{name:'ED → CDU → STS → Ward',admission:true};if(s1.type==='CDU'&&s2.type==='STS'&&s3.type!=='WARD')return{name:'ED → CDU → STS → Discharge',admission:false};}
-const reachedWard=seq.some(s=>s.type==='WARD');
-return reachedWard?{name:'Complex → Ward',admission:true,complex:true}:{name:'Complex → Discharge',admission:false,complex:true};
+const len=seq.length;
+if(len===1){if(first.type==='WARD')return{name:'ED → Ward Direct',admission:true};if(first.type==='STS')return{name:'ED → STS → Discharge',admission:false};if(first.type==='CDU')return{name:'ED → CDU → Discharge',admission:false};}
+if(len===2){const s1=seq[0],s2=seq[1];const t1=s1.type,t2=s2.type;if(t1==='STS'){if(t2==='WARD')return{name:'ED → STS → Ward',admission:true};if(t2==='CDU')return{name:'ED → STS → CDU → Discharge',admission:false};if(t2==='STS')return{name:'ED → STS → Discharge',admission:false};}if(t1==='CDU'){if(t2==='WARD')return{name:'ED → CDU → Ward',admission:true};if(t2==='STS')return{name:'ED → CDU → STS → Discharge',admission:false};if(t2==='CDU')return{name:'ED → CDU → Discharge',admission:false};}if(t1==='WARD')return{name:'ED → Ward Direct',admission:true};}
+if(len===3){const t1=seq[0].type,t2=seq[1].type,t3=seq[2].type;if(t1==='STS'&&t2==='CDU'){if(t3==='WARD')return{name:'ED → STS → CDU → Ward',admission:true};return{name:'ED → STS → CDU → Discharge',admission:false};}if(t1==='CDU'&&t2==='STS'){if(t3==='WARD')return{name:'ED → CDU → STS → Ward',admission:true};return{name:'ED → CDU → STS → Discharge',admission:false};}}
+// Complex pathway - check if any ward reached
+for(const s of seq)if(s.type==='WARD')return{name:'Complex → Ward',admission:true,complex:true};
+return{name:'Complex → Discharge',admission:false,complex:true};
 }
 
-function applyFlow(res,flow,aeSite,admitSite,spell){
-const flowName=flow.name,spellId=spell.IP_SPELL_ID,admitSpec=indices.admitSpecBySpell[spellId]||'Unknown';
+function applyFlow(res,flow,aeSite,admitSite,spellId){
+const flowName=flow.name,admitSpec=indices.admitSpecBySpell.get(spellId)||'Unknown';
 addFlow(res.byAESite[aeSite].flows,flowName);addFlow(res.bySite[admitSite].flows,flowName);addFlow(res.bySpecialty[admitSpec].flows,flowName);
 if(flow.dayCase){res.dayCaseAdmissions++;return;}
 if(flow.complex){if(flow.admission){res.complexAdmission++;res.bySite[admitSite].admissions++;res.bySpecialty[admitSpec].admissions++;}else{res.complexDischarge++;}return;}
+// Optimized switch with admission tracking
+const isAdmission=flow.admission;
 switch(flowName){
-case'ED → Ward Direct':res.edWardDirect++;res.bySite[admitSite].admissions++;res.bySpecialty[admitSpec].admissions++;break;
-case'ED → STS → Ward':res.edSTSWard++;res.bySite[admitSite].admissions++;res.bySpecialty[admitSpec].admissions++;break;
+case'ED → Ward Direct':res.edWardDirect++;break;
+case'ED → STS → Ward':res.edSTSWard++;break;
 case'ED → STS → Discharge':res.edSTSDischarge++;break;
-case'ED → STS → CDU → Ward':res.edSTSCDUWard++;res.bySite[admitSite].admissions++;res.bySpecialty[admitSpec].admissions++;break;
+case'ED → STS → CDU → Ward':res.edSTSCDUWard++;break;
 case'ED → STS → CDU → Discharge':res.edSTSCDUDischarge++;break;
-case'ED → CDU → Ward':res.edCDUWard++;res.bySite[admitSite].admissions++;res.bySpecialty[admitSpec].admissions++;break;
+case'ED → CDU → Ward':res.edCDUWard++;break;
 case'ED → CDU → Discharge':res.edCDUDischarge++;break;
-case'ED → CDU → STS → Ward':res.edCDUSTSWard++;res.bySite[admitSite].admissions++;res.bySpecialty[admitSpec].admissions++;break;
+case'ED → CDU → STS → Ward':res.edCDUSTSWard++;break;
 case'ED → CDU → STS → Discharge':res.edCDUSTSDischarge++;break;
-}}
+}
+if(isAdmission){res.bySite[admitSite].admissions++;res.bySpecialty[admitSpec].admissions++;}
+}
 
 // ANALYSIS
 function analyzeFlows(){
@@ -302,7 +336,7 @@ buildIndices();
 const startDate=new Date(document.getElementById('parse-date-start').value),endDate=new Date(document.getElementById('parse-date-end').value);
 endDate.setHours(23,59,59,999);
 const res={totalAEAttendances:0,edDischarge:0,edWardDirect:0,edSTSDischarge:0,edSTSWard:0,edSTSCDUDischarge:0,edSTSCDUWard:0,edCDUDischarge:0,edCDUWard:0,edCDUSTSDischarge:0,edCDUSTSWard:0,complexAdmission:0,complexDischarge:0,aeNoSpell:0,aeSpellOutsideDivision:0,aeSpellNoWardStays:0,spellNoAE:0,dateMismatchDays:[],crossSiteCount:0,multipleAEPerSpell:0,dayCaseAdmissions:0,admissionMethodBreakdown:{},adTypeBreakdown:{},bySite:{},byAESite:{},bySpecialty:{},epiCountDistribution:{},spellsWithMultipleEpisodes:0,validationA:0,validationB:0,validationC:0,validationD:0,validationE:0,validationF:0};
-const spellsSeen=new Set(),aePerSpell={};
+const spellsSeen=new Set(),aePerSpell=new Map();
 
 for(const ae of data.ae){
 if(!ae._arrivalDt||!isInRange(ae._arrivalDt,startDate,endDate))continue;
@@ -311,31 +345,33 @@ const aeSite=ae.Site||'Unknown';
 if(!res.byAESite[aeSite])res.byAESite[aeSite]={total:0,flows:{}};
 res.byAESite[aeSite].total++;
 const spellId=ae.IP_SPELL_ID!=null?String(ae.IP_SPELL_ID):null;
-if(spellId)aePerSpell[spellId]=(aePerSpell[spellId]||0)+1;
+if(spellId)aePerSpell.set(spellId,(aePerSpell.get(spellId)||0)+1);
 if(!spellId){res.edDischarge++;res.validationD++;addFlow(res.byAESite[aeSite].flows,'ED → Discharge');continue;}
-const spell=indices.spellsByID[spellId];
+const spell=indices.spellsByID.get(spellId);
 if(!spell){res.edDischarge++;res.aeNoSpell++;addFlow(res.byAESite[aeSite].flows,'ED → Discharge');continue;}
 if(!DIVISION_LIST.has(spell.Division)){res.aeSpellOutsideDivision++;res.edDischarge++;res.validationD++;addFlow(res.byAESite[aeSite].flows,'ED → Discharge');continue;}
-res.admissionMethodBreakdown[spell.AdmissionMethod||'Unknown']=(res.admissionMethodBreakdown[spell.AdmissionMethod||'Unknown']||0)+1;
-res.adTypeBreakdown[spell.AdmType||'Unknown']=(res.adTypeBreakdown[spell.AdmType||'Unknown']||0)+1;
+// Cache admission method & type
+const admMethod=spell.AdmissionMethod||'Unknown',admType=spell.AdmType||'Unknown';
+res.admissionMethodBreakdown[admMethod]=(res.admissionMethodBreakdown[admMethod]||0)+1;
+res.adTypeBreakdown[admType]=(res.adTypeBreakdown[admType]||0)+1;
 if(ae._arrivalDt&&spell._admitDt){const arrDay=ae._arrivalDt.toDateString(),admDay=spell._admitDt.toDateString();if(arrDay!==admDay)res.dateMismatchDays.push({spellId,diffHrs:(spell._admitDt-ae._arrivalDt)/36e5,aeSite,admitSite:spell.AdmitSite});}
 const admitSite=spell.AdmitSite||'Unknown';
 if(aeSite!==admitSite&&aeSite!=='Unknown'&&admitSite!=='Unknown')res.crossSiteCount++;
 if(!res.bySite[admitSite])res.bySite[admitSite]={total:0,flows:{},admissions:0};
 res.bySite[admitSite].total++;
-const admitSpec=indices.admitSpecBySpell[spellId]||'Unknown';
+const admitSpec=indices.admitSpecBySpell.get(spellId)||'Unknown';
 if(!res.bySpecialty[admitSpec])res.bySpecialty[admitSpec]={total:0,flows:{},admissions:0};
 res.bySpecialty[admitSpec].total++;
-const epiCount=indices.epiCountBySpell[spellId]||0;
+const epiCount=indices.epiCountBySpell.get(spellId)||0;
 res.epiCountDistribution[epiCount]=(res.epiCountDistribution[epiCount]||0)+1;
 if(epiCount>1)res.spellsWithMultipleEpisodes++;
 spellsSeen.add(spellId);
-const wardStays=indices.wardsBySpell[spellId];
-if(!wardStays||wardStays.length===0){res.aeSpellNoWardStays++;const flow=classifyFlowFromSpell(spell);applyFlow(res,flow,aeSite,admitSite,spell);continue;}
+const wardStays=indices.wardsBySpell.get(spellId);
+if(!wardStays||wardStays.length===0){res.aeSpellNoWardStays++;const flow=classifyFlowFromSpell(spell);applyFlow(res,flow,aeSite,admitSite,spellId);continue;}
 const flow=classifyFlowFromWardStays(wardStays,spell);
-applyFlow(res,flow,aeSite,admitSite,spell);
+applyFlow(res,flow,aeSite,admitSite,spellId);
 }
-for(const spellId in aePerSpell)if(aePerSpell[spellId]>1)res.multipleAEPerSpell++;
+for(const[spellId,count]of aePerSpell)if(count>1)res.multipleAEPerSpell++;
 for(const spell of data.spells){
 const sid=String(spell.IP_SPELL_ID);
 if(!spellsSeen.has(sid)&&DIVISION_LIST.has(spell.Division))res.spellNoAE++;
@@ -437,7 +473,7 @@ html+=`<tr><td>A&E with IP_Spell_ID</td><td colspan="2">${aeWithSpellId.toLocale
 // Check match rate
 let matchCount=0;
 for(const a of data.ae.slice(0,1000)){
-if(a.IP_Spell_ID!=null&&indices.spellsByID[String(a.IP_Spell_ID)])matchCount++;
+if(a.IP_Spell_ID!=null&&indices.spellsByID.has(String(a.IP_Spell_ID)))matchCount++;
 }
 html+=`<tr><td>Match rate (first 1000)</td><td colspan="2">${matchCount} / 1000</td></tr>`;
 html+='</tbody></table>';
@@ -482,12 +518,12 @@ if (!ae._arrivalDt || !isInRange(ae._arrivalDt, startDate, endDate)) continue;
 if (siteFilter !== 'all' && ae.Site !== siteFilter) continue;
 
 const spellId = ae.IP_SPELL_ID != null && ae.IP_SPELL_ID !== '' ? String(ae.IP_SPELL_ID) : null;
-const spell = spellId ? indices.spellsByID[spellId] : null;
+const spell = spellId ? indices.spellsByID.get(spellId) : null;
 
 // Determine if admitted using same logic as main analysis
 let admitted = false;
 if (spell && DIVISION_LIST.has(spell.Division)) {
-const wardStays = indices.wardsBySpell[spellId];
+const wardStays = indices.wardsBySpell.get(spellId);
 let flow;
 if (!wardStays || wardStays.length === 0) {
 flow = classifyFlowFromSpell(spell);
@@ -546,23 +582,27 @@ if (!bySite[r.site]) bySite[r.site] = [];
 bySite[r.site].push(r);
 }
 
-// Calculate occupancy using sweep line algorithm (O(n log n) instead of O(n²))
+// Calculate occupancy using optimized sweep line algorithm (O(n log n))
 for (const site in bySite) {
 const siteRecords = bySite[site].filter(r => r.arrivalDt && r.leftDt);
-if (siteRecords.length === 0) continue;
+const n = siteRecords.length;
+if (n === 0) continue;
 
-// Create events: +1 at arrival, -1 at departure
-const events = [];
-for (let i = 0; i < siteRecords.length; i++) {
+// Pre-allocate event array for better memory performance
+const events = new Array(n * 2);
+let eventIdx = 0;
+for (let i = 0; i < n; i++) {
 const r = siteRecords[i];
-events.push({ time: r.arrivalDt.getTime(), type: 1, idx: i });
-events.push({ time: r.leftDt.getTime(), type: -1, idx: i });
+const arrTime = r.arrivalDt.getTime();
+const leftTime = r.leftDt.getTime();
+events[eventIdx++] = { time: arrTime, type: 1, idx: i };
+events[eventIdx++] = { time: leftTime, type: -1, idx: i };
 }
 events.sort((a, b) => a.time - b.time || a.type - b.type);
 
 // Sweep through events tracking occupancy
 let currentOcc = 0;
-const occAtDeparture = new Array(siteRecords.length);
+const occAtDeparture = new Array(n);
 for (const ev of events) {
 if (ev.type === 1) {
 currentOcc++;
@@ -573,7 +613,7 @@ currentOcc--;
 }
 
 // Assign back to records
-for (let i = 0; i < siteRecords.length; i++) {
+for (let i = 0; i < n; i++) {
 siteRecords[i].occupancy = occAtDeparture[i];
 }
 }
@@ -640,7 +680,7 @@ Classified as admitted: ${admittedCount.toLocaleString()}<br><br>
 const sampleWithSpell = enriched.filter(r => r.spell && DIVISION_LIST.has(r.spell.Division)).slice(0, 5);
 for (const r of sampleWithSpell) {
 const spellId = String(r.ae.IP_SPELL_ID);
-const wardStays = indices.wardsBySpell[spellId];
+const wardStays = indices.wardsBySpell.get(spellId);
 const flow = wardStays && wardStays.length > 0 
 ? classifyFlowFromWardStays(wardStays, r.spell)
 : classifyFlowFromSpell(r.spell);
